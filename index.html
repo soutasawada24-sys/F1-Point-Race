@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F1 22人 チャートレース</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181c26;
+      --border: #2a3142;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #e10600;
+      --gold: #facc15;
+      --green: #22c55e;
+      --red: #ef4444;
+      --cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.4;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--accent);
+      border-radius: 10px;
+    }
+
+    .title-area h1 {
+      font-size: 1.25rem;
+      letter-spacing: 0.03em;
+    }
+
+    .status-line {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      margin-left: 8px;
+      background: #334155;
+      color: #fff;
+    }
+
+    .status-badge.danger {
+      background: var(--red);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:active { transform: scale(0.97); }
+    button.primary { background: var(--accent); }
+    button.secondary { background: #2563eb; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 14px;
+    }
+
+    @media (max-width: 1080px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .card h2 {
+      font-size: 0.98rem;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    /* チャートレース */
+    .chart-container {
+      position: relative;
+      height: calc(22 * 30px + 6px);
+      width: 100%;
+    }
+
+    .driver-row {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.22s ease;
+    }
+
+    .rank {
+      width: 24px;
+      text-align: right;
+      font-weight: bold;
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .rank.top1 { color: var(--gold); }
+
+    .name {
+      width: 165px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+      font-weight: 600;
+    }
+
+    .bar-wrap {
+      position: relative;
+      flex: 1;
+      height: 20px;
+      background: #0b0e14;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 5px;
+      transition: width 0.08s linear;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 6px;
+      min-width: 2px;
+    }
+
+    .tag {
+      position: absolute;
+      left: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.7rem;
+      font-weight: bold;
+      padding: 1px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    .tag.boost { background: rgba(34, 197, 94, 0.9); color: #052e16; text-shadow: none; }
+    .tag.slow { background: rgba(239, 68, 68, 0.9); color: #fff; text-shadow: none; }
+
+    .score {
+      width: 92px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.84rem;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+
+    /* 右カラム */
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ticker-box {
+      max-height: 210px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .event-item {
+      font-size: 0.82rem;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #0f131b;
+      border-left: 3px solid var(--cyan);
+    }
+
+    .event-item.boost { border-left-color: var(--green); }
+    .event-item.bonus { border-left-color: var(--gold); }
+    .event-item.slow { border-left-color: #f97316; }
+    .event-item.minus { border-left-color: var(--red); }
+
+    .time-small {
+      color: var(--muted);
+      font-size: 0.72rem;
+      margin-right: 6px;
+    }
+
+    .ranking-list {
+      max-height: 230px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+    }
+
+    .ranking-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 6px;
+      border-bottom: 1px solid #222938;
+    }
+
+    .ranking-item:first-child {
+      color: var(--gold);
+      font-weight: bold;
+    }
+
+    .history-box {
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      line-height: 1.7;
+      background: #0f131b;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .history-chip {
+      display: inline-block;
+      margin: 2px 4px 2px 0;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #1f2937;
+      border: 1px solid #374151;
+    }
+
+    .history-chip.current {
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-area">
+      <h1>🏎️ F1ドライバー22人 ポイント争いチャートレース</h1>
+      <div class="status-line">
+        経過時間: <span id="elapsedTime">0.0秒</span> /
+        現在の1位: <strong id="currentLeader">-</strong>
+        <span id="minusBadge" class="status-badge">マイナスイベント待機中（全員30,000pt到達で発動）</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="toggleBtn" class="primary">一時停止</button>
+      <button id="resetBtn" class="secondary">リセット</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="card">
+      <h2>
+        <span>リアルタイム順位表</span>
+        <span style="font-size:0.78rem; color:var(--muted);">0.05秒更新 / ブースト3秒毎 / ボーナス&amp;失速5秒毎</span>
+      </h2>
+      <div class="chart-container" id="chart"></div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h2>📢 お知らせ（最新イベント）</h2>
+        <div class="ticker-box" id="ticker"></div>
+      </div>
+
+      <div class="card">
+        <h2>👑 1位になっている秒数ランキング</h2>
+        <div class="ranking-list" id="leaderRanking"></div>
+      </div>
+
+      <div class="card">
+        <h2>📜 1位の移り変わり履歴</h2>
+        <div class="history-box" id="leaderHistory"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 22人のF1ドライバー（チームカラー付き）
+    const DRIVER_LIST = [
+      { name: "マックス・フェルスタッペン", color: "#3671C6" },
+      { name: "リアム・ローソン", color: "#3671C6" },
+      { name: "ランド・ノリス", color: "#FF8000" },
+      { name: "オスカー・ピアストリ", color: "#FF8000" },
+      { name: "ルイス・ハミルトン", color: "#E8002D" },
+      { name: "シャルル・ルクレール", color: "#E8002D" },
+      { name: "ジョージ・ラッセル", color: "#27F4D2" },
+      { name: "キミ・アントネッリ", color: "#27F4D2" },
+      { name: "フェルナンド・アロンソ", color: "#229971" },
+      { name: "ランス・ストロール", color: "#229971" },
+      { name: "ピエール・ガスリー", color: "#FF87BC" },
+      { name: "ジャック・ドゥーハン", color: "#FF87BC" },
+      { name: "カルロス・サインツ", color: "#64C4FF" },
+      { name: "アレックス・アルボン", color: "#64C4FF" },
+      { name: "角田裕毅", color: "#6692FF" },
+      { name: "アイザック・ハジャー", color: "#6692FF" },
+      { name: "エステバン・オコン", color: "#B6BABD" },
+      { name: "オリバー・ベアマン", color: "#B6BABD" },
+      { name: "ニコ・ヒュルケンベルグ", color: "#52E252" },
+      { name: "ガブリエル・ボルトレート", color: "#52E252" },
+      { name: "バルテリ・ボッタス", color: "#C0C0C0" },
+      { name: "セルジオ・ペレス", color: "#C0C0C0" }
+    ];
+
+    const TICK_MS = 50; // 0.05秒間隔
+    let drivers = [];
+    let rows = {};
+    let running = true;
+    let elapsedMs = 0;
+    let minusActive = false;
+    let lastLeaderId = null;
+    let currentStint = null;
+    let leaderHistory = [];
+    let eventLogs = [];
+
+    // タイマー管理（経過時間ベースで一時停止に対応）
+    let accBoost = 0;
+    let accBonus = 0;
+    let accSlow = 0;
+    let accMinus = 0;
+    let accUi = 0;
+
+    const chartEl = document.getElementById("chart");
+    const tickerEl = document.getElementById("ticker");
+    const leaderRankingEl = document.getElementById("leaderRanking");
+    const leaderHistoryEl = document.getElementById("leaderHistory");
+    const elapsedTimeEl = document.getElementById("elapsedTime");
+    const currentLeaderEl = document.getElementById("currentLeader");
+    const minusBadgeEl = document.getElementById("minusBadge");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function initState() {
+      drivers = DRIVER_LIST.map((d, idx) => ({
+        id: idx,
+        name: d.name,
+        color: d.color,
+        points: 0,
+        leaderMs: 0,
+        boostMult: 1,
+        boostRemainMs: 0,
+        slowRemainMs: 0
+      }));
+
+      elapsedMs = 0;
+      minusActive = false;
+      lastLeaderId = null;
+      currentStint = null;
+      leaderHistory = [];
+      eventLogs = [];
+      accBoost = 0;
+      accBonus = 0;
+      accSlow = 0;
+      accMinus = 0;
+      accUi = 0;
+
+      minusBadgeEl.textContent = "マイナスイベント待機中（全員30,000pt到達で発動）";
+      minusBadgeEl.classList.remove("danger");
+
+      chartEl.innerHTML = "";
+      rows = {};
+      drivers.forEach((d, idx) => {
+        const row = document.createElement("div");
+        row.className = "driver-row";
+        row.style.transform = `translateY(${idx * 30}px)`;
+        row.innerHTML = `
+          <div class="rank">${idx + 1}</div>
+          <div class="name" title="${d.name}">${d.name}</div>
+          <div class="bar-wrap">
+            <div class="bar" style="background:${d.color};"></div>
+            <span class="tag" style="display:none;"></span>
+          </div>
+          <div class="score">0</div>
+        `;
+        chartEl.appendChild(row);
+        rows[d.id] = {
+          row,
+          rank: row.querySelector(".rank"),
+          bar: row.querySelector(".bar"),
+          tag: row.querySelector(".tag"),
+          score: row.querySelector(".score")
+        };
+      });
+
+      addLog("レーススタート！22人のポイント争いが始まりました。", "boost");
+      render();
+    }
+
+    // 順位が低いほど選ばれやすい重み付き抽選（上位にもそこそこの確率を残す）
+    function pickLowerWeighted(sortedDrivers) {
+      // 1位: 重み1.0 〜 22位: 重み3.1（約3倍差なので上位も十分当たる）
+      const weights = sortedDrivers.map((_, rankIdx) => 1 + rankIdx * 0.1);
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      for (let i = 0; i < sortedDrivers.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return sortedDrivers[i];
+      }
+      return sortedDrivers[sortedDrivers.length - 1];
+    }
+
+    // ブースト倍率の抽選: 2倍(50%), 4倍(30%), 8倍(19%), 16倍(1%)
+    function rollBoostMultiplier() {
+      const r = Math.random() * 100;
+      if (r < 50) return 2;
+      if (r < 80) return 4;
+      if (r < 99) return 8;
+      return 16;
+    }
+
+    function formatTime(ms) {
+      return (ms / 1000).toFixed(1) + "秒";
+    }
+
+    function addLog(message, type = "") {
+      eventLogs.unshift({
+        time: formatTime(elapsedMs),
+        message,
+        type
+      });
+      if (eventLogs.length > 35) eventLogs.pop();
+    }
+
+    function tick() {
+      if (!running) return;
+
+      elapsedMs += TICK_MS;
+      accBoost += TICK_MS;
+      accBonus += TICK_MS;
+      accSlow += TICK_MS;
+      accMinus += TICK_MS;
+      accUi += TICK_MS;
+
+      // 通常のポイント増加（0.05秒ごと）
+      for (const d of drivers) {
+        if (d.boostRemainMs > 0) {
+          d.boostRemainMs = Math.max(0, d.boostRemainMs - TICK_MS);
+          if (d.boostRemainMs === 0) d.boostMult = 1;
+        }
+        if (d.slowRemainMs > 0) {
+          d.slowRemainMs = Math.max(0, d.slowRemainMs - TICK_MS);
+        }
+
+        const baseGain = 10 + Math.random() * 50; // 10〜60pt
+        const slowMult = d.slowRemainMs > 0 ? 0.1 : 1;
+        d.points += baseGain * d.boostMult * slowMult;
+      }
+
+      // 現在の順位ソート
+      const sorted = [...drivers].sort((a, b) => b.points - a.points);
+
+      // 1位の記録更新
+      const leader = sorted[0];
+      leader.leaderMs += TICK_MS;
+
+      if (lastLeaderId !== leader.id) {
+        if (currentStint) {
+          leaderHistory.push(currentStint);
+        }
+        currentStint = {
+          name: leader.name,
+          ms: TICK_MS
+        };
+        lastLeaderId = leader.id;
+      } else if (currentStint) {
+        currentStint.ms += TICK_MS;
+      }
+
+      // 全員30,000pt超過チェック
+      if (!minusActive && drivers.every(d => d.points >= 30000)) {
+        minusActive = true;
+        minusBadgeEl.textContent = "⚠️ マイナスイベント発動中（10秒毎 -3,000〜-4,000pt）";
+        minusBadgeEl.classList.add("danger");
+        addLog("全員が30,000pt突破！10秒ごとのマイナスイベントが解禁されました！", "minus");
+      }
+
+      // 3秒おき: ポイント増加ブースト（3秒間）
+      if (accBoost >= 3000) {
+        accBoost -= 3000;
+        const target = pickLowerWeighted(sorted);
+        const mult = rollBoostMultiplier();
+        target.boostMult = mult;
+        target.boostRemainMs = 3000;
+        addLog(`${target.name}が、${mult}倍ブースト中！（3秒間）`, "boost");
+      }
+
+      // 5秒おき: ビッグボーナス（3,000〜4,000pt）
+      if (accBonus >= 5000) {
+        accBonus -= 5000;
+        const target = pickLowerWeighted(sorted);
+        const bonus = Math.floor(3000 + Math.random() * 1001);
+        target.points += bonus;
+        addLog(`${target.name}が、ビッグボーナス（+${bonus.toLocaleString()}pt）を獲得！`, "bonus");
+      }
+
+      // 5秒おき: 失速ブースト（0.1倍を3秒間）
+      if (accSlow >= 5000) {
+        accSlow -= 5000;
+        const target = drivers[Math.floor(Math.random() * drivers.length)];
+        target.slowRemainMs = 3000;
+        addLog(`${target.name}が、失速中（0.1倍・3秒間）…`, "slow");
+      }
+
+      // 10秒おき: マイナスイベント（全員30,000pt超過後）
+      if (minusActive && accMinus >= 10000) {
+        accMinus -= 10000;
+        const target = drivers[Math.floor(Math.random() * drivers.length)];
+        const penalty = Math.floor(3000 + Math.random() * 1001);
+        target.points = Math.max(0, target.points - penalty);
+        addLog(`${target.name}が、マイナスイベント（-${penalty.toLocaleString()}pt）！`, "minus");
+      }
+
+      // UI描画
+      render(sorted);
+    }
+
+    function render(sortedDrivers) {
+      const sorted = sortedDrivers || [...drivers].sort((a, b) => b.points - a.points);
+      const maxPoints = Math.max(100, sorted[0].points);
+
+      elapsedTimeEl.textContent = formatTime(elapsedMs);
+      currentLeaderEl.textContent = sorted[0].name;
+
+      // チャート更新
+      sorted.forEach((d, idx) => {
+        const el = rows[d.id];
+        el.row.style.transform = `translateY(${idx * 30}px)`;
+        el.rank.textContent = idx + 1;
+        el.rank.className = "rank" + (idx === 0 ? " top1" : "");
+
+        const pct = Math.min(100, (d.points / maxPoints) * 100);
+        el.bar.style.width = pct + "%";
+        el.score.textContent = Math.floor(d.points).toLocaleString();
+
+        if (d.slowRemainMs > 0) {
+          el.tag.style.display = "inline-block";
+          el.tag.className = "tag slow";
+          el.tag.textContent = "0.1倍";
+        } else if (d.boostRemainMs > 0 && d.boostMult > 1) {
+          el.tag.style.display = "inline-block";
+          el.tag.className = "tag boost";
+          el.tag.textContent = `${d.boostMult}倍`;
+        } else {
+          el.tag.style.display = "none";
+        }
+      });
+
+      // お知らせ・ランキング・履歴は少し間隔を空けて描画負荷を抑える
+      if (accUi >= 200 || elapsedMs === 0) {
+        accUi = 0;
+
+        tickerEl.innerHTML = eventLogs
+          .map(e => `<div class="event-item ${e.type}"><span class="time-small">[${e.time}]</span>${e.message}</div>`)
+          .join("");
+
+        const leaderSorted = [...drivers]
+          .filter(d => d.leaderMs > 0)
+          .sort((a, b) => b.leaderMs - a.leaderMs);
+
+        leaderRankingEl.innerHTML = leaderSorted
+          .map((d, i) => `
+            <div class="ranking-item">
+              <span>${i + 1}. ${d.name}</span>
+              <span>${Math.floor(d.leaderMs / 1000)}秒 (${(d.leaderMs / 1000).toFixed(1)}s)</span>
+            </div>
+          `)
+          .join("");
+
+        const historyItems = leaderHistory.map(h =>
+          `<span class="history-chip">${h.name} ${Math.max(1, Math.round(h.ms / 1000))}秒</span>`
+        );
+        if (currentStint) {
+          historyItems.push(
+            `<span class="history-chip current">${currentStint.name} ${Math.floor(currentStint.ms / 1000)}秒（現在）</span>`
+          );
+        }
+        leaderHistoryEl.innerHTML = historyItems.join(" ");
+        leaderHistoryEl.scrollTop = leaderHistoryEl.scrollHeight;
+      }
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      running = !running;
+      toggleBtn.textContent = running ? "一時停止" : "再開";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      running = true;
+      toggleBtn.textContent = "一時停止";
+      initState();
+    });
+
+    initState();
+    setInterval(tick, TICK_MS);
+  </script>
+</body>
+</html>
